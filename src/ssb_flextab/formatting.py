@@ -17,10 +17,11 @@ def _parse_fmt_spec(spec: str) -> Callable[[Any], str]:
     TABLE expression and is stored in ``result.attrs`` for later display and
     export formatting.
 
-    Supported syntax is ``W<sep>D[modifier]``, where:
+    Supported syntax is ``[W]<sep>D[modifier]``, where:
 
-    - ``W`` is the total width. It is accepted for SAS compatibility but is
-      not used for output padding.
+    - ``W`` is the total width. It is optional and is accepted for SAS
+      compatibility only; it is not used for output padding, so ``"7.1"`` and
+      ``".1"`` give the same result.
     - ``<sep>`` is either ``"."`` for decimal point or ``","`` for decimal
       comma.
     - ``D`` is the number of decimal places.
@@ -30,8 +31,8 @@ def _parse_fmt_spec(spec: str) -> Callable[[Any], str]:
     Parameters
     ----------
     spec : str
-        Format specification, for example ``"7.1"``, ``"7,2_"``, or
-        ``"9.0s"``.
+        Format specification, for example ``"7.1"``, ``"7,2_"``, ``"9.0s"``
+        or, with the width omitted, ``".1"`` or ``",2_"``.
 
     Returns
     -------
@@ -42,12 +43,18 @@ def _parse_fmt_spec(spec: str) -> Callable[[Any], str]:
     Raises
     ------
     ValueError
-        If ``spec`` does not match the supported ``W.D`` or ``W,D`` syntax.
+        If ``spec`` does not match the supported ``[W].D`` or ``[W],D`` syntax.
 
     Examples
     --------
     ``"7.1"``
         One decimal place with decimal point.
+
+    ``".1"``
+        Same as ``"7.1"``, with the width omitted.
+
+    ``",2"``
+        Two decimal places with decimal comma, with the width omitted.
 
     ``"7,2"``
         Two decimal places with decimal comma.
@@ -61,10 +68,11 @@ def _parse_fmt_spec(spec: str) -> Callable[[Any], str]:
     ``"9.0s"``
         No decimal places and space-separated thousands.
     """
-    m = re.fullmatch(r"\d+([.,])(\d+)([_s]*)", spec.strip())
+    m = re.fullmatch(r"\d*([.,])(\d+)([_s]*)", spec.strip())
     if not m:
         raise ValueError(
-            f"Invalid format spec {spec!r}. Expected W.D[_|s] or W,D[_|s]."
+            f"Invalid format spec {spec!r}. "
+            "Expected [W].D[_|s] or [W],D[_|s], where the width W is optional."
         )
     dec_sep = m.group(1)  # '.' or ',' — the decimal separator
     decimals = int(m.group(2))

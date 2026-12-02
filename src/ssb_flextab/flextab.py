@@ -65,12 +65,15 @@ Labels
 
 Format specifications
 ---------------------
-  *format=W.D        W total width (ignored), D decimal places, decimal point
-  *format=W,D        decimal comma (European style)
-  *format=W.D_        decimal point + thousands separator  (comma separator)
-  *format=W,D_        decimal comma + thousands dot         (1.234,56)
-  *format=W.Ds        decimal point + thousands separator  (space separator)
-  *format=W,Ds        decimal comma + space thousands       (1 234,56)
+  *format=[W].D      D decimal places, decimal point
+  *format=[W],D      decimal comma (European style)
+  *format=[W].D_     decimal point + thousands separator  (comma separator)
+  *format=[W],D_     decimal comma + thousands dot         (1.234,56)
+  *format=[W].Ds     decimal point + thousands separator  (space separator)
+  *format=[W],Ds     decimal comma + space thousands       (1 234,56)
+
+  W is the SAS-style total width. It is optional and ignored, so
+  format=7.1 and format=.1 are equivalent, as are format=9,0s and format=,0s.
 
   format= attaches to the immediately preceding token, or to every leaf
   inside the preceding group:
@@ -563,18 +566,115 @@ def _label_text_value_key(
     return (1, _na_safe_str(v))
 
 
+def _build_data_order(
+    data: pd.DataFrame,
+    groupby: list[str],
+) -> dict[str, dict[Any, int]]:
+    """Map each groupby column to the order its values first appear in ``data``.
+
+    Parameters
+    ----------
+    data : pd.DataFrame
+        Input data, in the row order that should be preserved.
+    groupby : list[str]
+        Names of the groupby columns. Names that are not columns of ``data``
+        are ignored.
+
+    Returns
+    -------
+    dict[str, dict[Any, int]]
+        For each groupby column, a mapping from the normalised value to its
+        zero-based position of first appearance. All missing-value
+        representations (``None``, ``NaN``, ``pd.NA``, ``pd.NaT``) share one
+        entry, keyed the same way as the group keys used to build the table
+        cells, so a missing value is ordered by where it first appears like
+        any other value.
+    """
+    data_order: dict[str, dict[Any, int]] = {}
+    for col in groupby:
+        if col not in data.columns:
+            continue
+        order: dict[Any, int] = {}
+        for value in data[col].drop_duplicates():
+            order.setdefault(_normalise_key(value), len(order))
+        data_order[col] = order
+    return data_order
+
+
+def _data_value_key(
+    orig_col: str | None,
+    v: Any,
+    data_order: dict[str, dict[Any, int]],
+) -> tuple[int, int | str]:
+    """Return the sort key for ``sort_by='data'``.
+
+    Order values by their first appearance in the input data frame.
+
+    Parameters
+    ----------
+    orig_col : str | None
+        The original groupby column that ``v`` belongs to.
+    v : Any
+        The (normalised) group value to build a key for.
+    data_order : dict[str, dict[Any, int]]
+        First-appearance positions per groupby column, as returned by
+        ``_build_data_order``.
+
+    Returns
+    -------
+    tuple[int, int | str]
+        ``(0, position)`` for a value found in the data. Anything else falls
+        back to ``(1, <normalised string form>)`` and sorts after every value
+        that was found.
+
+    Notes
+    -----
+    Looks up ``v`` only in ``data_order[orig_col]``, so a raw value such as 1
+    used in two different columns can never borrow the other column's order.
+    """
+    col_order = data_order.get(orig_col) if orig_col else None
+    if col_order and v in col_order:
+        return (0, col_order[v])
+    return (1, _na_safe_str(v))
+
+
 def _sort_keys(
     keys: list[tuple[Any, Any]],
     hdr_path: dict[Any, tuple[list[Any], int]],
     sort_by: str,
     label_map: dict[str, dict[Any, str]],
+    data_order: dict[str, dict[Any, int]] | None = None,
 ) -> list[tuple[Any, Any]]:
-    """Sort row/col keys, respecting sort_by='code', 'index', or 'label'."""
+    """Sort row/col keys, respecting sort_by='code', 'index', 'label' or 'data'.
+
+    Parameters
+    ----------
+    keys : list[tuple[Any, Any]]
+        Row or column keys to sort.
+    hdr_path : dict[Any, tuple[list[Any], int]]
+        Mapping from header tuple to ``(path_order, branch_index)``.
+    sort_by : str
+        One of ``"code"``, ``"index"``, ``"label"`` or ``"data"``. Any other
+        value sorts by code.
+    label_map : dict[str, dict[Any, str]]
+        Per-column mapping from original values to display labels, used by
+        ``"index"`` and ``"label"``.
+    data_order : dict[str, dict[Any, int]] | None
+        First-appearance positions per groupby column, used by ``"data"``.
+        Without it, ``"data"`` sorts by code.
+
+    Returns
+    -------
+    list[tuple[Any, Any]]
+        The keys in display order.
+    """
     value_key_fn: Callable[[str | None, Any], tuple[int, int | str]] | None
     if sort_by == "index" and label_map:
         value_key_fn = partial(_index_value_key, label_map=label_map)
     elif sort_by == "label" and label_map:
         value_key_fn = partial(_label_text_value_key, label_map=label_map)
+    elif sort_by == "data" and data_order:
+        value_key_fn = partial(_data_value_key, data_order=data_order)
     else:
         value_key_fn = None
     return _sort_row_keys(keys, hdr_path, value_key_fn=value_key_fn)
@@ -989,12 +1089,16 @@ def flextab(
 
         Format specifications may be attached to a preceding token or group:
 
-        - ``*format=W.D``: D decimals, decimal point.
-        - ``*format=W,D``: D decimals, decimal comma.
-        - ``*format=W.D_``: decimal point and comma thousands separator.
-        - ``*format=W,D_``: decimal comma and dot thousands separator.
-        - ``*format=W.Ds``: decimal point and space thousands separator.
-        - ``*format=W,Ds``: decimal comma and space thousands separator.
+        - ``*format=[W].D``: D decimals, decimal point.
+        - ``*format=[W],D``: D decimals, decimal comma.
+        - ``*format=[W].D_``: decimal point and comma thousands separator.
+        - ``*format=[W],D_``: decimal comma and dot thousands separator.
+        - ``*format=[W].Ds``: decimal point and space thousands separator.
+        - ``*format=[W],Ds``: decimal comma and space thousands separator.
+
+        ``W`` is the SAS-style total width. It is optional and ignored, so
+        ``*format=7.1`` and ``*format=.1`` are equivalent. A number without a
+        decimal sign, such as ``*format=1``, is not a valid format.
 
         A format can be applied to several statistics at once, for example::
 
@@ -1080,10 +1184,13 @@ def flextab(
         - ``"index"``: sort according to insertion order in the corresponding
           ``labels`` dictionary.
         - ``"label"``: sort alphabetically by the display-label text.
+        - ``"data"``: sort by order of first appearance in ``data``. A missing
+          value is placed where it first appears, like any other value.
 
         ``"index"`` and ``"label"`` affect only columns that have a mapping in
         ``labels``. Columns without a label dictionary are sorted by their
-        original values.
+        original values. ``"data"`` does not use ``labels`` and applies to
+        every groupby column.
 
     weight : str | None
         Name of a numeric column used as a weight (SAS: WEIGHT statement).
@@ -1189,6 +1296,9 @@ def flextab(
     # Used by _fmt_val (via _make_index) to remap codes to labels, and by
     # _sort_keys for sort_by='index'/'label'.
     label_map = labels or {}
+    # First-appearance order of each groupby column's values, taken after any
+    # missing-value filtering above. Only needed for sort_by='data'.
+    data_order = _build_data_order(data, groupby) if sort_by == "data" else None
 
     if table is None:
         table = _default_table_expr(measure, groupby)
@@ -1204,13 +1314,18 @@ def flextab(
     )
 
     all_row_keys = _sort_keys(
-        list(dict.fromkeys(rk for rk in cells)), row_hdr_path, sort_by, label_map
+        list(dict.fromkeys(rk for rk in cells)),
+        row_hdr_path,
+        sort_by,
+        label_map,
+        data_order,
     )
     all_col_keys = _sort_keys(
         list(dict.fromkeys(ck for rk in cells for ck in cells[rk])),
         col_hdr_path,
         sort_by,
         label_map,
+        data_order,
     )
 
     matrix = _build_matrix(cells, all_row_keys, all_col_keys)
@@ -1445,8 +1560,9 @@ def _sort_row_keys(
                    real groupby values. Lets callers sort by something
                    other than the raw code's string form - e.g. by each
                    value's position in a user-supplied label dict
-                   (sort_by='index'), or by the label text itself
-                   (sort_by='label').
+                   (sort_by='index'), by the label text itself
+                   (sort_by='label'), or by where each value first appears
+                   in the input data (sort_by='data').
     """
     hdr_path = hdr_path or {}
 
@@ -1510,12 +1626,14 @@ def _fill_cells(
         else:
             idx_tuple = (idx_val,)
 
+        # Normalise first so all NA types hash consistently, and so the total
+        # check below never compares pd.NA with ==, whose result is ambiguous.
+        idx_tuple = _normalise_idx(idx_tuple)
+
         if idx_tuple == (_SENTINEL,):
             r_data = (_SENTINEL,)
             c_data = (_SENTINEL,)
         else:
-            # Normalise before slicing so all NA types hash consistently
-            idx_tuple = _normalise_idx(idx_tuple)
             r_data = idx_tuple[:n_r] if n_r else (_SENTINEL,)
             c_data = idx_tuple[n_r : n_r + n_c] if n_c else (_SENTINEL,)
 

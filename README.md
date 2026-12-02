@@ -98,7 +98,7 @@ flextab(
 )
 ```
 
-Stacked columns in the row dimension and introduction of measure columns with different statsistics.
+Stacked columns in the row dimension and introduction of measure columns with different statistics.
 
 ```python
 flextab(

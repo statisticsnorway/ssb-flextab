@@ -18,6 +18,31 @@ def df() -> pd.DataFrame:
 
 
 @pytest.fixture
+def unsorted_df() -> pd.DataFrame:
+    """Return data whose first-appearance order differs from code order.
+
+    First appearance:  region S, N, <missing>, E, W
+                       kind   b, a, c
+                       code   3, 1, 2
+    Code (string) order would instead be <missing>, E, N, S, W / a, b, c / 1, 2, 3.
+    """
+    return pd.DataFrame(
+        {
+            "region": ["S", "N", "S", None, "E", "N", "W", "E"],
+            "kind": ["b", "a", "c", "a", "b", "c", "a", "a"],
+            "code": [3, 1, 3, 2, 1, 2, 3, 1],
+            "income": [10, 20, 30, 40, 50, 60, 70, 80],
+        }
+    )
+
+
+@pytest.fixture
+def region_labels() -> dict[str, dict[str, str]]:
+    """Return labels whose dict, alphabetical and data order all differ."""
+    return {"region": {"W": "West", "E": "East", "N": "North", "S": "South"}}
+
+
+@pytest.fixture
 def labels() -> dict[str, dict[str, str]]:
     return {
         "sex": {"1": "Males", "2": "Females"},

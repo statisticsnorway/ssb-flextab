@@ -442,6 +442,21 @@ flextab(
 )
 
 # %% [markdown]
+# The number before the decimal sign is the SAS-style total width. It is ignored, so it can be left out. This gives the same table as above.
+
+# %%
+flextab(
+    data=df,
+    groupby="region",
+    measure=["income", "tax"],
+    table="""
+    (total region)
+    ,
+    sum * (income tax) * format=,0s pctsum<income> * tax * format=,1
+    """,
+)
+
+# %% [markdown]
 # ## Row and column label texts
 # We can change or omit label texts.
 
@@ -495,6 +510,10 @@ flextab(
     sort_by="code",
 )
 
+# %% [markdown]
+# ## Sort the groupby columns
+# We use the `sort_by` parameter to change the sorting order.
+
 # %%
 flextab(
     data=df,
@@ -507,9 +526,6 @@ flextab(
     labels=labels,
     sort_by="code",
 )
-
-# %% [markdown]
-# We use the `sort_by` parameter to change the sorting order.
 
 # %%
 flextab(
@@ -539,6 +555,24 @@ flextab(
     row_header="Education",
     labels=labels,
     sort_by="index",
+)
+
+# %% [markdown]
+# With `sort_by="data"` the values are sorted by their first appearance in the data frame.
+
+# %%
+flextab(
+    data=df,
+    groupby=["education", "region"],
+    measure="income",
+    table="""
+    (total education='')
+    ,
+    (total region='') * income='' * rowpctsum='' * format=9,1
+    """,
+    row_header="Education",
+    labels=labels,
+    sort_by="data",
 )
 
 # %% [markdown]

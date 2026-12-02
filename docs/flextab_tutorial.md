@@ -876,10 +876,11 @@ region   nan   300.0   100.0   33.3
 
 ## Formatting numbers
 
-Attach `*format=W.D` (or a comma variant for European style) right after
-any token or group to control how its numbers are displayed. `W` is
-accepted for SAS compatibility but ignored — only `D`, the number of
-decimals, and the separator style actually matter.
+Attach `*format=[W].D` (or `*format=[W],D` for European style) right after
+any token or group to control how its numbers are displayed. `W` is the
+SAS-style total width. It is accepted for SAS compatibility but ignored —
+only `D`, the number of decimals, and the decimal sign actually matter — so
+it is optional: `format=9.1` and `format=.1` give the same result.
 
 **American style, with a thousands separator (`_`):**
 
@@ -931,6 +932,37 @@ region   nan    300    100   33,3
            2  2 200    590   26,8
            3    750    400   53,3
 ```
+
+**Leaving out the width:** since `W` is ignored, you can drop it and start
+the format with the decimal sign. This gives exactly the same table as the
+European example above:
+
+```python
+flextab(
+    data=df,
+    groupby="region",
+    measure=["income", "tax"],
+    table="""
+    (total region)
+    ,
+    sum * (income tax) * format=,0s pctsum<income> * tax * format=,1
+    """
+)
+```
+
+```text
+                       SUM PCTSUM
+             income    tax    tax
+       TOTAL  4 050  1 440   35,6
+region   nan    300    100   33,3
+           1    800    350   43,8
+           2  2 200    590   26,8
+           3    750    400   53,3
+```
+
+The decimal sign is always required: a bare number such as `format=1` is
+not a valid format, because in SAS it would mean a width, not a number of
+decimals.
 
 ### Formatting several statistics at once
 
@@ -1488,8 +1520,8 @@ even though the table structure and merged headers will.
 | Add sub-totals within a group | `col * (total ...)` |
 | Include the total in cross-calculations | wrap it: `(total col)` |
 | Rename or hide a label | `col='New label'` / `col=''` |
-| Format one or more cells | `*format=W.D` (US) or `*format=W,D` (EU) |
-| Format a whole group of statistics | `(stat1 stat2)*format=W.D` |
+| Format one or more cells | `*format=[W].D` (US) or `*format=[W],D` (EU); `W` is optional |
+| Format a whole group of statistics | `(stat1 stat2)*format=[W].D` |
 | Set a fallback format for the whole table | `fmt="{:.2f}"` |
 | Percent of grand total / row / column | `pctn`, `rowpctn`, `colpctn` (or `*sum` variants) |
 | Percent of a custom group or measure | `pctn<col>` / `pctsum<measure>` |

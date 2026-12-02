@@ -442,6 +442,21 @@ flextab(
 )
 
 # %% [markdown]
+# The number before the decimal sign is the SAS-style total width. It is ignored, so it can be left out. This gives the same table as above.
+
+# %%
+flextab(
+    data=df,
+    groupby="region",
+    measure=["income", "tax"],
+    table="""
+    (total region)
+    ,
+    sum * (income tax) * format=,0s pctsum<income> * tax * format=,1
+    """,
+)
+
+# %% [markdown]
 # ## Row and column label texts
 # We can change or omit label texts.
 

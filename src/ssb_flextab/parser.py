@@ -12,7 +12,7 @@ from .statistics import ALL_STATS
 Token = tuple[str, str, str | None]
 
 _TOKEN_PATTERN = re.compile(
-    r"(?P<fmt>format)\s*=\s*(?P<fmt_spec>[0-9]+[.,][0-9]+[_s]*)"
+    r"(?P<fmt>format)\s*=\s*(?P<fmt_spec>[0-9]*[.,][0-9]+[_s]*)"
     r"|(?P<denom><[^>]*>)"
     r"|(?P<labeled>[A-Za-z_][A-Za-z0-9_%]*)\s*=\s*"
     r'(?:"(?P<dq_label>[^"]*)"|\'(?P<sq_label>[^\']*)\')'
@@ -114,8 +114,8 @@ class DimNode:
         corresponding label level entirely.
 
     fmt : str | None
-        Raw format specification from ``*format=W.D[_s]`` syntax, for example
-        ``"7,1"`` or ``"12.0s"``.
+        Raw format specification from ``*format=[W].D[_s]`` syntax, for
+        example ``"7,1"``, ``"12.0s"`` or, with the width omitted, ``",1"``.
 
         The value is used by ``_classify_path()`` when constructing the
         corresponding table specification.
@@ -323,8 +323,13 @@ class _Parser:
 
 
 def _is_format_decimal_comma(chars_so_far: str) -> bool:
-    """Whether a comma at this position is the decimal separator in format=W,D."""
-    return bool(re.search(r"format\s*=\s*\d+$", chars_so_far))
+    """Whether a comma at this position is the decimal separator in format=[W],D.
+
+    The width is optional, so a comma straight after ``format=`` also counts:
+    ``format=`` must always be followed by a spec, so such a comma can never
+    be a dimension separator.
+    """
+    return bool(re.search(r"format\s*=\s*\d*$", chars_so_far))
 
 
 @dataclass
@@ -378,9 +383,10 @@ class _DimSplitScanner:
 def _split_dimensions(expr: str) -> list[str]:
     """Split on top-level commas (not inside parentheses or quoted strings).
 
-    A comma that is the DECIMAL SEPARATOR in a format=W,D[_|s] spec
-    (immediately following the width digits of "format=", e.g.
-    "format=7,2" or "format=7,2_") is NOT treated as a dimension separator.
+    A comma that is the DECIMAL SEPARATOR in a format=[W],D[_|s] spec
+    (immediately following the width digits of "format=", or "format="
+    itself when the width is omitted, e.g. "format=7,2", "format=7,2_" or
+    "format=,2") is NOT treated as a dimension separator.
     """
     scanner = _DimSplitScanner()
     for ch in expr:

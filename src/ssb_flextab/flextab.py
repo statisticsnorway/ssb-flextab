@@ -65,12 +65,15 @@ Labels
 
 Format specifications
 ---------------------
-  *format=W.D        W total width (ignored), D decimal places, decimal point
-  *format=W,D        decimal comma (European style)
-  *format=W.D_        decimal point + thousands separator  (comma separator)
-  *format=W,D_        decimal comma + thousands dot         (1.234,56)
-  *format=W.Ds        decimal point + thousands separator  (space separator)
-  *format=W,Ds        decimal comma + space thousands       (1 234,56)
+  *format=[W].D      D decimal places, decimal point
+  *format=[W],D      decimal comma (European style)
+  *format=[W].D_     decimal point + thousands separator  (comma separator)
+  *format=[W],D_     decimal comma + thousands dot         (1.234,56)
+  *format=[W].Ds     decimal point + thousands separator  (space separator)
+  *format=[W],Ds     decimal comma + space thousands       (1 234,56)
+
+  W is the SAS-style total width. It is optional and ignored, so
+  format=7.1 and format=.1 are equivalent, as are format=9,0s and format=,0s.
 
   format= attaches to the immediately preceding token, or to every leaf
   inside the preceding group:
@@ -1086,12 +1089,16 @@ def flextab(
 
         Format specifications may be attached to a preceding token or group:
 
-        - ``*format=W.D``: D decimals, decimal point.
-        - ``*format=W,D``: D decimals, decimal comma.
-        - ``*format=W.D_``: decimal point and comma thousands separator.
-        - ``*format=W,D_``: decimal comma and dot thousands separator.
-        - ``*format=W.Ds``: decimal point and space thousands separator.
-        - ``*format=W,Ds``: decimal comma and space thousands separator.
+        - ``*format=[W].D``: D decimals, decimal point.
+        - ``*format=[W],D``: D decimals, decimal comma.
+        - ``*format=[W].D_``: decimal point and comma thousands separator.
+        - ``*format=[W],D_``: decimal comma and dot thousands separator.
+        - ``*format=[W].Ds``: decimal point and space thousands separator.
+        - ``*format=[W],Ds``: decimal comma and space thousands separator.
+
+        ``W`` is the SAS-style total width. It is optional and ignored, so
+        ``*format=7.1`` and ``*format=.1`` are equivalent. A number without a
+        decimal sign, such as ``*format=1``, is not a valid format.
 
         A format can be applied to several statistics at once, for example::
 

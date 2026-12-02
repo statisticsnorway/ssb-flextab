@@ -9,11 +9,13 @@ flextab's output has actually diverged from the documented behaviour —
 not that the test is just re-deriving the same code path.
 """
 
+from pathlib import Path
 from typing import Any
 
 import numpy as np
 import pandas as pd
 import pytest
+from openpyxl import load_workbook
 
 from ssb_flextab import flextab
 from ssb_flextab import flextab_to_string
@@ -427,6 +429,140 @@ class TestSortByData:
         r = flextab(data=unsorted_df, table="N", sort_by="data")
         assert r.shape == (1, 1)
         assert cell(r, "", "N") == len(unsorted_df)
+
+
+# ---------------------------------------------------------------------------
+# format=[W].D: the width before the decimal sign is optional
+# ---------------------------------------------------------------------------
+
+
+def _to_european(us_text: str) -> str:
+    """Swap the separators of a US-formatted number: 1,234.5 -> 1.234,5."""
+    return us_text.replace(",", "\0").replace(".", ",").replace("\0", ".")
+
+
+class TestFormatWithoutWidth:
+
+    @pytest.fixture
+    def big_df(self, unsorted_df: pd.DataFrame) -> pd.DataFrame:
+        # Large enough that thousands separators show up in the output.
+        return unsorted_df.assign(income=unsorted_df["income"] * 1000.0)
+
+    @pytest.mark.parametrize(
+        "with_width, without_width",
+        [
+            ("7,1", ",1"),
+            ("7.1", ".1"),
+            ("9,0_", ",0_"),
+            ("9.0_", ".0_"),
+            ("9,0s", ",0s"),
+            ("9.2s", ".2s"),
+            ("12,1_s", ",1_s"),
+        ],
+    )
+    @pytest.mark.parametrize(
+        "table",
+        [
+            "region, income=''*MEAN*format={fmt}",  # two dimensions
+            "income=''*MEAN*format={fmt}, region",  # comma right after the format
+            "region, income=''*(MEAN SUM)*format={fmt}",  # format on a group
+            "region ALL='Total', income=''*SUM*format={fmt}",
+        ],
+    )
+    def test_same_output_as_the_form_with_width(
+        self, big_df: pd.DataFrame, table: str, with_width: str, without_width: str
+    ) -> None:
+        kwargs: dict[str, Any] = {
+            "data": big_df,
+            "groupby": "region",
+            "measure": "income",
+        }
+        expected = flextab(**kwargs, table=table.format(fmt=with_width))
+        result = flextab(**kwargs, table=table.format(fmt=without_width))
+        assert flextab_to_string(result) == flextab_to_string(expected)
+        pd.testing.assert_frame_equal(result, expected)
+
+    def test_values_are_formatted_as_requested(self, big_df: pd.DataFrame) -> None:
+        # S = rows 0, 2 -> mean 20 000; N = rows 1, 5 -> mean 40 000.
+        means = big_df.groupby("region")["income"].mean()
+        assert means["S"] == 20000.0 and means["N"] == 40000.0
+
+        european = flextab_to_string(
+            flextab(
+                data=big_df,
+                groupby="region",
+                measure="income",
+                table="region, income=''*MEAN*format=,1_",
+            )
+        )
+        assert _to_european(f"{means['S']:,.1f}") in european  # 20.000,0
+        assert _to_european(f"{means['N']:,.1f}") in european  # 40.000,0
+
+        american = flextab_to_string(
+            flextab(
+                data=big_df,
+                groupby="region",
+                measure="income",
+                table="region, income=''*MEAN*format=.1s",
+            )
+        )
+        assert f"{means['S']:,.1f}".replace(",", " ") in american  # 20 000.0
+
+    def test_decimals_control_precision(self, big_df: pd.DataFrame) -> None:
+        text = flextab_to_string(
+            flextab(
+                data=big_df,
+                groupby="region",
+                measure="income",
+                table="region, income=''*MEAN*format=,3",
+            )
+        )
+        assert "20000,000" in text
+
+    def test_standalone_group_format_without_width(self, df: pd.DataFrame) -> None:
+        with_width = flextab(
+            data=df, measure="income", table="income*(mean gmean)*format=7,1"
+        )
+        without = flextab(
+            data=df, measure="income", table="income*(mean gmean)*format=,1"
+        )
+        assert flextab_to_string(without) == flextab_to_string(with_width)
+
+    def test_excel_number_format_is_the_same_as_with_width(
+        self, big_df: pd.DataFrame, tmp_path: Path
+    ) -> None:
+        def number_formats(fmt: str, name: str) -> set[str]:
+            r = flextab(
+                data=big_df,
+                groupby="region",
+                measure="income",
+                table=f"region, income=''*MEAN*format={fmt}",
+            )
+            path = tmp_path / name
+            r.to_excel(path)
+            ws = load_workbook(path).active
+            assert ws is not None
+            return {
+                c.number_format
+                for row in ws.iter_rows()
+                for c in row
+                if isinstance(c.value, (int, float))
+            }
+
+        with_width = number_formats("9,1_", "with_width.xlsx")
+        without = number_formats(",1_", "without_width.xlsx")
+        assert without == with_width
+        assert "#,##0.0" in without
+
+    @pytest.mark.parametrize("spec", ["1", ".", ",", "._", ".x"])
+    def test_incomplete_format_is_rejected(self, df: pd.DataFrame, spec: str) -> None:
+        with pytest.raises((SyntaxError, ValueError)):
+            flextab(
+                data=df,
+                groupby="sex",
+                measure="income",
+                table=f"sex, income=''*MEAN*format={spec}",
+            )
 
 
 # ---------------------------------------------------------------------------

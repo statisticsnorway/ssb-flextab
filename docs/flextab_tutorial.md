@@ -1082,6 +1082,7 @@ Change how rows/columns with a label are ordered with `sort_by`:
 - `"label"` — sort alphabetically by the display text
 - `"index"` — sort by the order the codes appear in the `labels`
   dictionary itself, so you control the order explicitly
+- `"data"` — sort by the order the values first appear in the data frame
 
 ```python
 flextab(
@@ -1138,10 +1139,46 @@ With `sort_by="index"`, `region` follows the order it was written in
 `labels["education"]`'s order (Higher education, Secondary school,
 Elementary school) — regardless of what the raw codes were.
 
+```python
+flextab(
+    data=df,
+    groupby=["education", "region"],
+    measure="income",
+    table="""
+    (total education='')
+    ,
+    (total region='') * income='' * rowpctsum='' * format=9,1
+    """,
+    row_header="Education",
+    labels=labels,
+    sort_by="data"
+)
+```
+
+```text
+                   TOTAL   nan   East  West Central
+        Education
+            TOTAL  100,0   7,4   54,3  19,8    18,5
+ Higher education  100,0  11,8   41,2  17,6    29,4
+ Secondary school  100,0     .   22,2  77,8       .
+Elementary school  100,0     .  100,0     .       .
+```
+
+With `sort_by="data"`, each groupby column follows the order its values
+first appear in `df`: `region` starts with the missing value (the first
+row has no region), then East, West, Central, while `education` follows
+Higher education, Secondary school, Elementary school. The `labels` only
+change what is displayed, not the order. A missing value is placed where
+it first appears, like any other value, and the `TOTAL` row/column keeps
+its written position. Reversing or re-sorting `df` changes the order of
+the table accordingly.
+
 `sort_by="label"` and `sort_by="index"` only change the order of columns
 that actually have an entry in `labels`. A groupby column with **no**
-entry in `labels` — or values not covered by its entry — always falls
-back to sorting by the raw code, no matter what `sort_by` is set to.
+entry in `labels` — or values not covered by its entry — falls back to
+sorting by the raw code when `sort_by` is `"label"` or `"index"`.
+`sort_by="data"` does not use `labels`, so it orders every groupby column,
+whether or not it has an entry in `labels`.
 
 ## Changing the missing-cell marker
 
@@ -1458,7 +1495,7 @@ even though the table structure and merged headers will.
 | Percent of a custom group or measure | `pctn<col>` / `pctsum<measure>` |
 | Weighted statistics | `weight="col"` |
 | Map codes to display text | `labels={...}` |
-| Control sort order | `sort_by='code' \| 'label' \| 'index'` |
+| Control sort order | `sort_by='code' \| 'label' \| 'index' \| 'data'` |
 | Drop missing-value rows | `include_missing_in_groupby=False` |
 | Change the blank-cell marker (display only, stays numeric) | `flextab_to_string(result, na_rep='-')` |
 | Change the blank-cell marker (baked into the data) | `flextab(..., na_rep='-')` |

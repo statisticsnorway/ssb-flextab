@@ -9,6 +9,8 @@ flextab's output has actually diverged from the documented behaviour —
 not that the test is just re-deriving the same code path.
 """
 
+from typing import Any
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -231,6 +233,245 @@ class TestLabelsAndSort:
         r = flextab(data=df, groupby="sex", measure="income", table="sex, income=''*N")
         row_values = [idx[-1] for idx in r.index]
         assert row_values.index("1") < row_values.index("2")
+
+
+# ---------------------------------------------------------------------------
+# sort_by="data": order of first appearance in the data frame
+# ---------------------------------------------------------------------------
+
+
+def _last_level(index: pd.Index) -> list[str]:
+    """Return the innermost header level of every entry in ``index``."""
+    return [idx[-1] if isinstance(idx, tuple) else idx for idx in index]
+
+
+class TestSortByData:
+
+    def test_rows_follow_first_appearance(self, unsorted_df: pd.DataFrame) -> None:
+        r = flextab(
+            data=unsorted_df,
+            groupby="region",
+            measure="income",
+            table="region, income=''*N",
+            sort_by="data",
+        )
+        # Expected order derived with plain pandas, not flextab internals.
+        expected = [
+            "nan" if pd.isna(v) else v for v in unsorted_df["region"].drop_duplicates()
+        ]
+        assert expected == ["S", "N", "nan", "E", "W"]
+        assert _last_level(r.index) == expected
+
+    def test_differs_from_code_order(self, unsorted_df: pd.DataFrame) -> None:
+        # Guards against the data fixture accidentally being in code order,
+        # which would make the other tests pass without sorting by data.
+        kwargs: dict[str, Any] = {
+            "data": unsorted_df,
+            "groupby": "region",
+            "measure": "income",
+            "table": "region, income=''*N",
+        }
+        by_code = _last_level(flextab(**kwargs, sort_by="code").index)
+        by_data = _last_level(flextab(**kwargs, sort_by="data").index)
+        assert by_code == ["nan", "E", "N", "S", "W"]
+        assert by_data != by_code
+
+    def test_columns_follow_first_appearance(self, unsorted_df: pd.DataFrame) -> None:
+        r = flextab(
+            data=unsorted_df,
+            groupby="region",
+            measure="income",
+            table="income=''*N, region",
+            sort_by="data",
+        )
+        assert _last_level(r.columns) == ["S", "N", "nan", "E", "W"]
+
+    def test_missing_value_is_placed_by_first_appearance(
+        self, unsorted_df: pd.DataFrame
+    ) -> None:
+        r = flextab(
+            data=unsorted_df,
+            groupby="region",
+            measure="income",
+            table="region, income=''*N",
+            sort_by="data",
+        )
+        values = _last_level(r.index)
+        # The first missing region is the 4th row of the data, after S and N
+        # have appeared and before E and W do.
+        assert values.index("nan") == 2
+
+    def test_missing_groups_dropped_when_not_included(
+        self, unsorted_df: pd.DataFrame
+    ) -> None:
+        r = flextab(
+            data=unsorted_df,
+            groupby="region",
+            measure="income",
+            table="region, income=''*N",
+            sort_by="data",
+            include_missing_in_groupby=False,
+        )
+        assert _last_level(r.index) == ["S", "N", "E", "W"]
+
+    def test_nested_groupby_orders_each_level_by_its_own_first_appearance(
+        self, unsorted_df: pd.DataFrame
+    ) -> None:
+        r = flextab(
+            data=unsorted_df,
+            groupby=["region", "kind"],
+            measure="income",
+            table="region*kind, income=''*N",
+            sort_by="data",
+        )
+        pairs = [(idx[1], idx[3]) for idx in r.index]
+        # region order: S, N, <missing>, E, W; kind order: b, a, c.
+        # Within region E, kind "b" comes before "a" (a < b in code order).
+        assert pairs == [
+            ("S", "b"),
+            ("S", "c"),
+            ("N", "a"),
+            ("N", "c"),
+            ("nan", "a"),
+            ("E", "b"),
+            ("E", "a"),
+            ("W", "a"),
+        ]
+
+    def test_all_row_stays_last(self, unsorted_df: pd.DataFrame) -> None:
+        r = flextab(
+            data=unsorted_df,
+            groupby="region",
+            measure="income",
+            table="region ALL='Total', income=''*N",
+            sort_by="data",
+        )
+        assert _last_level(r.index) == ["S", "N", "nan", "E", "W", "Total"]
+
+    def test_follows_row_order_of_the_input(self, unsorted_df: pd.DataFrame) -> None:
+        reversed_df = unsorted_df.iloc[::-1]
+        r = flextab(
+            data=reversed_df,
+            groupby="kind",
+            measure="income",
+            table="kind, income=''*N",
+            sort_by="data",
+        )
+        expected = list(reversed_df["kind"].drop_duplicates())
+        assert expected == ["a", "c", "b"]
+        assert _last_level(r.index) == expected
+
+    def test_integer_codes(self, unsorted_df: pd.DataFrame) -> None:
+        r = flextab(
+            data=unsorted_df,
+            groupby="code",
+            measure="income",
+            table="code, income=''*N",
+            sort_by="data",
+        )
+        assert _last_level(r.index) == ["3", "1", "2"]
+
+    def test_categorical_uses_data_order_not_category_order(
+        self, unsorted_df: pd.DataFrame
+    ) -> None:
+        df = unsorted_df.assign(
+            kind=pd.Categorical(
+                unsorted_df["kind"], categories=["a", "b", "c", "unused"]
+            )
+        )
+        r = flextab(
+            data=df,
+            groupby="kind",
+            measure="income",
+            table="kind, income=''*N",
+            sort_by="data",
+        )
+        assert _last_level(r.index) == ["b", "a", "c"]
+
+    def test_labels_change_display_but_not_order(
+        self,
+        unsorted_df: pd.DataFrame,
+        region_labels: dict[str, dict[str, str]],
+    ) -> None:
+        kwargs: dict[str, Any] = {
+            "data": unsorted_df,
+            "groupby": "region",
+            "measure": "income",
+            "table": "region, income=''*N",
+            "labels": region_labels,
+        }
+        by_data = _last_level(flextab(**kwargs, sort_by="data").index)
+        by_index = _last_level(flextab(**kwargs, sort_by="index").index)
+        by_label = _last_level(flextab(**kwargs, sort_by="label").index)
+
+        assert by_data == ["South", "North", "nan", "East", "West"]
+        # Neither label dict order nor alphabetical label order is used.
+        assert by_index == ["West", "East", "North", "South", "nan"]
+        assert by_label == ["East", "North", "South", "West", "nan"]
+
+    def test_only_reorders_never_changes_values(
+        self, unsorted_df: pd.DataFrame
+    ) -> None:
+        kwargs: dict[str, Any] = {
+            "data": unsorted_df,
+            "groupby": ["region", "kind"],
+            "measure": "income",
+            "table": "region*kind, income=''*(N SUM)",
+        }
+        by_code = flextab(**kwargs, sort_by="code")
+        by_data = flextab(**kwargs, sort_by="data")
+        assert list(by_code.index) != list(by_data.index)
+        pd.testing.assert_frame_equal(by_code.sort_index(), by_data.sort_index())
+
+    def test_works_without_groupby(self, unsorted_df: pd.DataFrame) -> None:
+        r = flextab(data=unsorted_df, table="N", sort_by="data")
+        assert r.shape == (1, 1)
+        assert cell(r, "", "N") == len(unsorted_df)
+
+
+# ---------------------------------------------------------------------------
+# Missing values in nullable dtypes (pd.NA)
+# ---------------------------------------------------------------------------
+
+
+class TestNullableDtypes:
+
+    def test_string_dtype_with_missing_value_does_not_crash(
+        self, unsorted_df: pd.DataFrame
+    ) -> None:
+        # Regression: pd.NA in a group key used to raise
+        # "boolean value of NA is ambiguous" while filling the cells.
+        df = unsorted_df.astype({"region": "string"})
+        assert df["region"].isna().sum() == 1
+        r = flextab(
+            data=df, groupby="region", measure="income", table="region, income=''*N"
+        )
+        assert cell(r, ("region", "nan"), "N") == 1
+        assert r["N"].sum() == len(df)
+
+    @pytest.mark.parametrize("dtype", ["string", "category"])
+    @pytest.mark.parametrize("sort_by", ["code", "data"])
+    @pytest.mark.parametrize(
+        "table",
+        [
+            "region, income=''*N",
+            "income=''*N, region",
+            "region*kind, income=''*(N SUM)",
+            "region ALL='Total', income=''*N",
+        ],
+    )
+    def test_matches_object_dtype(
+        self, unsorted_df: pd.DataFrame, dtype: str, sort_by: str, table: str
+    ) -> None:
+        kwargs: dict[str, Any] = {
+            "groupby": ["region", "kind"],
+            "measure": "income",
+            "table": table,
+            "sort_by": sort_by,
+        }
+        expected = flextab(data=unsorted_df, **kwargs)
+        converted = unsorted_df.astype({"region": dtype, "kind": dtype})
+        pd.testing.assert_frame_equal(flextab(data=converted, **kwargs), expected)
 
 
 # ---------------------------------------------------------------------------

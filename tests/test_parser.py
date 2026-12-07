@@ -206,6 +206,79 @@ class TestFormatSuffixOnLeaf:
 
 
 # --------------------------------------------------------------------------
+# format=[W]D: the width is optional
+# --------------------------------------------------------------------------
+
+
+class TestFormatWithoutWidth:
+    @pytest.mark.parametrize("spec", [".1", ",1", ".0_", ",2_", ".0s", ",2s", ",1_s"])
+    def test_spec_is_recorded_on_the_measure_node(self, spec: str) -> None:
+        (root,) = parse_table(f"(sex region)*income*format={spec}")
+        assert root.kind == "cross"
+        assert len(root.children) == 2
+        for path in _expand_node(root):
+            income_node = next(n for n in path if n.name == "income")
+            assert income_node.fmt == spec
+
+    def test_classification_surfaces_the_format(self) -> None:
+        (root,) = parse_table("(sex region)*income*format=,1s")
+        for path in _expand_node(root):
+            spec = _classify_path(
+                path, measure_list=["income"], groupby_list=["sex", "region"]
+            )
+            assert spec["fmt"] == ",1s"
+
+    def test_format_on_a_group_propagates_to_every_leaf(self) -> None:
+        (root,) = parse_table("(mean gmean)*format=,1")
+        paths = _expand_node(root)
+        assert {n.fmt for p in paths for n in p if n.kind == "var"} == {",1"}
+
+    def test_explicit_leaf_format_wins_over_outer_group_format(self) -> None:
+        (root,) = parse_table("(mean*format=,1 gmean)*format=.2")
+        paths = _expand_node(root)
+        fmts = {n.name: n.fmt for p in paths for n in p}
+        assert fmts["mean"] == ",1"
+        assert fmts["gmean"] == ".2"
+
+    def test_whitespace_around_equals_is_allowed(self) -> None:
+        (root,) = parse_table("income*format = .1")
+        (path,) = _expand_node(root)
+        assert next(n for n in path if n.name == "income").fmt == ".1"
+
+    @pytest.mark.parametrize("fmt", ["9,1", ",1", "9.1", ".1"])
+    def test_decimal_comma_is_not_a_dimension_separator(self, fmt: str) -> None:
+        row, col = parse_table(f"sex, income*mean*format={fmt}")
+        assert row.name == "sex"
+        (path,) = _expand_node(col)
+        # The format attaches to the item right before it, here the statistic.
+        assert next(n for n in path if n.name == "mean").fmt == fmt
+
+    def test_width_free_format_in_both_dimensions(self) -> None:
+        row, col = parse_table("sex*format=,0, income*format=,2")
+        (row_path,) = _expand_node(row)
+        (col_path,) = _expand_node(col)
+        assert next(n for n in row_path if n.name == "sex").fmt == ",0"
+        assert next(n for n in col_path if n.name == "income").fmt == ",2"
+
+    def test_dimension_comma_after_a_width_free_format_still_splits(self) -> None:
+        dims = parse_table("income*format=,1, sex")
+        assert len(dims) == 2
+
+    @pytest.mark.parametrize(
+        "expr",
+        [
+            "income*format=1",  # a bare number is a width, not decimals
+            "income*format=.",  # decimal sign without decimals
+            "income*format=,",  # decimal sign without decimals
+            "income*format=._",  # modifier without decimals
+        ],
+    )
+    def test_incomplete_spec_raises_syntax_error(self, expr: str) -> None:
+        with pytest.raises((SyntaxError, ValueError)):
+            parse_table(expr)
+
+
+# --------------------------------------------------------------------------
 # "(sex region)*pctsum<region>=''*income*format=9,1s"
 # --------------------------------------------------------------------------
 
@@ -306,6 +379,31 @@ class TestSplitDimensions:
 
     def test_does_not_split_comma_inside_quoted_label(self) -> None:
         assert _split_dimensions("sex='a, b', income") == ["sex='a, b'", " income"]
+
+    def test_does_not_split_decimal_comma_when_width_is_omitted(self) -> None:
+        assert _split_dimensions("sex, income*format=,1s") == [
+            "sex",
+            " income*format=,1s",
+        ]
+
+    def test_spaces_around_equals_do_not_hide_the_decimal_comma(self) -> None:
+        assert _split_dimensions("sex, income*format = ,1") == [
+            "sex",
+            " income*format = ,1",
+        ]
+
+    @pytest.mark.parametrize("fmt", ["9,1", ",1", "9,1_", ",1_", ",1s"])
+    def test_comma_after_a_complete_format_still_splits(self, fmt: str) -> None:
+        assert _split_dimensions(f"income*format={fmt}, sex") == [
+            f"income*format={fmt}",
+            " sex",
+        ]
+
+    def test_decimal_comma_in_each_dimension(self) -> None:
+        assert _split_dimensions("sex*format=,1, income*format=,2") == [
+            "sex*format=,1",
+            " income*format=,2",
+        ]
 
 
 # --------------------------------------------------------------------------
@@ -417,6 +515,10 @@ class TestTokenize:
     def test_format_token_captures_spec(self) -> None:
         tokens = _tokenize("format=9,1s")
         assert tokens == [("FMT", "9,1s", None)]
+
+    @pytest.mark.parametrize("spec", [".1", ",1", ".0_", ",2s", ",1_s"])
+    def test_format_token_captures_spec_without_width(self, spec: str) -> None:
+        assert _tokenize(f"format={spec}") == [("FMT", spec, None)]
 
     def test_redundant_whitespace_is_collapsed(self) -> None:
         tokens = _tokenize("sex   region")

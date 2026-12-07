@@ -876,10 +876,11 @@ region   nan   300.0   100.0   33.3
 
 ## Formatting numbers
 
-Attach `*format=W.D` (or a comma variant for European style) right after
-any token or group to control how its numbers are displayed. `W` is
-accepted for SAS compatibility but ignored — only `D`, the number of
-decimals, and the separator style actually matter.
+Attach `*format=[W].D` (or `*format=[W],D` for European style) right after
+any token or group to control how its numbers are displayed. `W` is the
+SAS-style total width. It is accepted for SAS compatibility but ignored —
+only `D`, the number of decimals, and the decimal sign actually matter — so
+it is optional: `format=9.1` and `format=.1` give the same result.
 
 **American style, with a thousands separator (`_`):**
 
@@ -931,6 +932,37 @@ region   nan    300    100   33,3
            2  2 200    590   26,8
            3    750    400   53,3
 ```
+
+**Leaving out the width:** since `W` is ignored, you can drop it and start
+the format with the decimal sign. This gives exactly the same table as the
+European example above:
+
+```python
+flextab(
+    data=df,
+    groupby="region",
+    measure=["income", "tax"],
+    table="""
+    (total region)
+    ,
+    sum * (income tax) * format=,0s pctsum<income> * tax * format=,1
+    """
+)
+```
+
+```text
+                       SUM PCTSUM
+             income    tax    tax
+       TOTAL  4 050  1 440   35,6
+region   nan    300    100   33,3
+           1    800    350   43,8
+           2  2 200    590   26,8
+           3    750    400   53,3
+```
+
+The decimal sign is always required: a bare number such as `format=1` is
+not a valid format, because in SAS it would mean a width, not a number of
+decimals.
 
 ### Formatting several statistics at once
 
@@ -1082,6 +1114,7 @@ Change how rows/columns with a label are ordered with `sort_by`:
 - `"label"` — sort alphabetically by the display text
 - `"index"` — sort by the order the codes appear in the `labels`
   dictionary itself, so you control the order explicitly
+- `"data"` — sort by the order the values first appear in the data frame
 
 ```python
 flextab(
@@ -1138,10 +1171,46 @@ With `sort_by="index"`, `region` follows the order it was written in
 `labels["education"]`'s order (Higher education, Secondary school,
 Elementary school) — regardless of what the raw codes were.
 
+```python
+flextab(
+    data=df,
+    groupby=["education", "region"],
+    measure="income",
+    table="""
+    (total education='')
+    ,
+    (total region='') * income='' * rowpctsum='' * format=9,1
+    """,
+    row_header="Education",
+    labels=labels,
+    sort_by="data"
+)
+```
+
+```text
+                   TOTAL   nan   East  West Central
+        Education
+            TOTAL  100,0   7,4   54,3  19,8    18,5
+ Higher education  100,0  11,8   41,2  17,6    29,4
+ Secondary school  100,0     .   22,2  77,8       .
+Elementary school  100,0     .  100,0     .       .
+```
+
+With `sort_by="data"`, each groupby column follows the order its values
+first appear in `df`: `region` starts with the missing value (the first
+row has no region), then East, West, Central, while `education` follows
+Higher education, Secondary school, Elementary school. The `labels` only
+change what is displayed, not the order. A missing value is placed where
+it first appears, like any other value, and the `TOTAL` row/column keeps
+its written position. Reversing or re-sorting `df` changes the order of
+the table accordingly.
+
 `sort_by="label"` and `sort_by="index"` only change the order of columns
 that actually have an entry in `labels`. A groupby column with **no**
-entry in `labels` — or values not covered by its entry — always falls
-back to sorting by the raw code, no matter what `sort_by` is set to.
+entry in `labels` — or values not covered by its entry — falls back to
+sorting by the raw code when `sort_by` is `"label"` or `"index"`.
+`sort_by="data"` does not use `labels`, so it orders every groupby column,
+whether or not it has an entry in `labels`.
 
 ## Changing the missing-cell marker
 
@@ -1451,14 +1520,14 @@ even though the table structure and merged headers will.
 | Add sub-totals within a group | `col * (total ...)` |
 | Include the total in cross-calculations | wrap it: `(total col)` |
 | Rename or hide a label | `col='New label'` / `col=''` |
-| Format one or more cells | `*format=W.D` (US) or `*format=W,D` (EU) |
-| Format a whole group of statistics | `(stat1 stat2)*format=W.D` |
+| Format one or more cells | `*format=[W].D` (US) or `*format=[W],D` (EU); `W` is optional |
+| Format a whole group of statistics | `(stat1 stat2)*format=[W].D` |
 | Set a fallback format for the whole table | `fmt="{:.2f}"` |
 | Percent of grand total / row / column | `pctn`, `rowpctn`, `colpctn` (or `*sum` variants) |
 | Percent of a custom group or measure | `pctn<col>` / `pctsum<measure>` |
 | Weighted statistics | `weight="col"` |
 | Map codes to display text | `labels={...}` |
-| Control sort order | `sort_by='code' \| 'label' \| 'index'` |
+| Control sort order | `sort_by='code' \| 'label' \| 'index' \| 'data'` |
 | Drop missing-value rows | `include_missing_in_groupby=False` |
 | Change the blank-cell marker (display only, stays numeric) | `flextab_to_string(result, na_rep='-')` |
 | Change the blank-cell marker (baked into the data) | `flextab(..., na_rep='-')` |

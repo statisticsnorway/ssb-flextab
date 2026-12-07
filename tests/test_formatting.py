@@ -95,6 +95,47 @@ class TestParseFmtSpecValid:
         assert f(1.25) == "1.2"  # banker's/round-half-even via format()
 
 
+class TestParseFmtSpecWithoutWidth:
+    @pytest.mark.parametrize(
+        "spec, value, expected",
+        [
+            (".1", 1234.567, "1234.6"),
+            (",2", 1234.567, "1234,57"),
+            (".0_", 1234.567, "1,235"),
+            (",2_", 1234.567, "1.234,57"),
+            (".0s", 1234.567, "1 235"),
+            (",2s", 1234.567, "1 234,57"),
+            (".1_s", 1234.5, "1 234.5"),
+            (",1_s", 1234.5, "1 234,5"),
+        ],
+    )
+    def test_width_can_be_omitted(self, spec: str, value: float, expected: str) -> None:
+        assert _parse_fmt_spec(spec)(value) == expected
+
+    @pytest.mark.parametrize(
+        "with_width",
+        ["7.1", "7,2", "12.0_", "7,2_", "9.0s", "7,2s", "7.1_s", "7,1_s", "0.2"],
+    )
+    def test_same_output_as_the_form_with_width(self, with_width: str) -> None:
+        without_width = with_width.lstrip("0123456789")
+        assert without_width != with_width
+        for value in (0, 1.5, -1234.567, 1234567.891, 0.005):
+            assert _parse_fmt_spec(without_width)(value) == _parse_fmt_spec(with_width)(
+                value
+            )
+
+    def test_negative_values_keep_sign(self) -> None:
+        assert _parse_fmt_spec(",1")(-1234.567) == "-1234,6"
+
+    def test_non_numeric_value_falls_back_to_str(self) -> None:
+        f = _parse_fmt_spec(".1")
+        assert f("abc") == "abc"
+        assert f(None) == "None"
+
+    def test_surrounding_whitespace_is_stripped(self) -> None:
+        assert _parse_fmt_spec("  .1  ")(1.25) == "1.2"
+
+
 class TestParseFmtSpecInvalid:
     @pytest.mark.parametrize(
         "spec",
@@ -102,7 +143,12 @@ class TestParseFmtSpecInvalid:
             "abc",  # no digits/separator at all
             "7",  # missing separator + decimals
             "7.",  # missing decimals
-            ".5",  # missing width
+            ".",  # neither width nor decimals
+            ",",  # neither width nor decimals
+            "1",  # a bare number is a width in SAS, never a decimals count
+            "._",  # modifier but no decimals
+            ".x",  # decimals missing, unrecognised modifier
+            ".5x",  # unrecognised trailing modifier without width
             "7.1x",  # unrecognised trailing modifier
             "",  # empty
             "7;1",  # wrong separator character
@@ -342,6 +388,11 @@ class TestFmtToExcelNumfmt:
             ("12.0_", "#,##0"),
             ("9.0s", "#,##0"),
             ("7,2_", "#,##0.00"),
+            (".1", "0.0"),
+            (",2", "0.00"),
+            (".0_", "#,##0"),
+            (",0s", "#,##0"),
+            (",2_", "#,##0.00"),
         ],
     )
     def test_matches_closure_inspected_parameters(

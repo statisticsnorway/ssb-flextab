@@ -1,0 +1,192 @@
+1
+00:00:00,500 --> 00:00:04,638
+Flextab er en Python-pakke for å lage
+fleksible tabeller fra en pandas-dataramme.
+
+2
+00:00:04,638 --> 00:00:07,291
+Den er inspirert av SAS-prosedyren PROC
+TABULATE.
+
+3
+00:00:08,500 --> 00:00:12,047
+Hovedoppgaven er å oppsummere data i to
+dimensjoner, rader og kolonner,
+
+4
+00:00:12,047 --> 00:00:16,243
+der du bestemmer nøyaktig hvordan tabellen
+bygges opp, med ett kort tekstuttrykk.
+
+5
+00:00:17,933 --> 00:00:20,557
+Installer den med pip, importer funksjonen
+flextab,
+
+6
+00:00:20,557 --> 00:00:22,611
+og kall den med fire hovedparametere.
+
+7
+00:00:23,533 --> 00:00:24,216
+Først data:
+
+8
+00:00:24,216 --> 00:00:26,451
+pandas-datarammen du vil oppsummere.
+
+9
+00:00:26,451 --> 00:00:29,431
+Eksempelet vårt har ti rader, med kolonnene
+sex,
+
+10
+00:00:29,431 --> 00:00:32,809
+age group, region, education, income, tax og
+weight.
+
+11
+00:00:34,600 --> 00:00:35,202
+Så groupby:
+
+12
+00:00:35,202 --> 00:00:38,431
+de kategoriske kolonnene som brukes til å
+gruppere dataene.
+
+13
+00:00:38,431 --> 00:00:40,114
+I SAS tilsvarer dette class.
+
+14
+00:00:41,500 --> 00:00:42,479
+Deretter measure:
+
+15
+00:00:42,479 --> 00:00:45,530
+de numeriske kolonnene du vil beregne
+statistikk for.
+
+16
+00:00:45,530 --> 00:00:47,176
+Dette tilsvarer var i SAS.
+
+17
+00:00:47,933 --> 00:00:48,853
+Og til sist table:
+
+18
+00:00:48,853 --> 00:00:50,642
+et uttrykk som beskriver oppsettet.
+
+19
+00:00:50,642 --> 00:00:52,530
+Det er her fleksibiliteten ligger.
+
+20
+00:00:54,133 --> 00:00:56,498
+Et tabelluttrykk har to deler, atskilt med
+komma:
+
+21
+00:00:56,498 --> 00:00:59,206
+radutrykket til venstre og kolonneutrykket
+til høyre.
+
+22
+00:01:01,367 --> 00:01:03,198
+Gruppevariabler som sex lager radene.
+
+23
+00:01:03,198 --> 00:01:06,962
+I kolonnene krysses en measure med
+statistikker, ved hjelp av en stjerne.
+
+24
+00:01:08,333 --> 00:01:11,256
+Her gir sex radene, og income krysses med
+count og mean.
+
+25
+00:01:11,256 --> 00:01:15,008
+Manglende verdier i en gruppevariabel får
+sin egen rad, vist som nan.
+
+26
+00:01:16,900 --> 00:01:19,485
+Statistikkene inkluderer sum, mean, count og
+size.
+
+27
+00:01:19,485 --> 00:01:23,207
+Count teller bare verdier som ikke mangler,
+mens size teller alle rader.
+
+28
+00:01:23,207 --> 00:01:26,977
+For education tre mangler én inntekt, så
+count er fem og size er seks.
+
+29
+00:01:29,267 --> 00:01:31,369
+Du kan gi ethvert element et kolonnenavn,
+
+30
+00:01:31,369 --> 00:01:33,624
+med likhetstegn og en tekst i anførselstegn:
+
+31
+00:01:33,624 --> 00:01:37,311
+for gruppevariabelen, measure-variablene og
+til og med statistikkene.
+
+32
+00:01:37,733 --> 00:01:41,721
+Legg til total i radutrykket eller
+kolonneutrykket for å få en marginal total.
+
+33
+00:01:41,721 --> 00:01:43,204
+Her har vi også kalt den All.
+
+34
+00:01:43,204 --> 00:01:46,115
+Gjennomsnittlig income totalt er fire hundre
+og femti.
+
+35
+00:01:46,533 --> 00:01:48,459
+Du kan også krysse gruppevariabler.
+
+36
+00:01:48,459 --> 00:01:51,376
+Her krysses education med income og mean i
+kolonnene,
+
+37
+00:01:51,376 --> 00:01:54,717
+og gir gjennomsnittlig income per education,
+for hver sex.
+
+38
+00:01:55,533 --> 00:01:56,383
+Det finnes mer:
+
+39
+00:01:56,383 --> 00:01:59,384
+vekter, prosenter, tallformater og eksport
+til Excel.
+
+40
+00:01:59,384 --> 00:02:01,763
+Du finner flextab på PyPI som ssb-flextab,
+
+41
+00:02:01,763 --> 00:02:04,538
+og i Statistisk sentralbyrås GitHub-
+repositorium.
+
+42
+00:02:04,538 --> 00:02:05,877
+Takk for at du så på.
+

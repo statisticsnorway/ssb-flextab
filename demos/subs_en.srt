@@ -1,0 +1,184 @@
+1
+00:00:00,500 --> 00:00:05,050
+Flextab is a Python package for making
+flexible tables from a pandas dataframe.
+
+2
+00:00:05,050 --> 00:00:08,080
+It is inspired by the SAS procedure PROC
+TABULATE.
+
+3
+00:00:08,500 --> 00:00:12,643
+Its main task is to summarize data in two
+dimensions, rows and columns,
+
+4
+00:00:12,643 --> 00:00:17,520
+where you decide exactly how the table is
+built, using one short text expression.
+
+5
+00:00:17,933 --> 00:00:20,771
+Install it with pip, import the flextab
+function,
+
+6
+00:00:20,771 --> 00:00:23,122
+and call it with four main parameters.
+
+7
+00:00:23,533 --> 00:00:24,345
+First, data:
+
+8
+00:00:24,345 --> 00:00:27,253
+the pandas dataframe you want to summarize.
+
+9
+00:00:27,253 --> 00:00:30,432
+Our example has ten rows, with the columns
+sex,
+
+10
+00:00:30,432 --> 00:00:34,167
+age group, region, education, income, tax
+and weight.
+
+11
+00:00:34,600 --> 00:00:35,623
+Second, groupby:
+
+12
+00:00:35,623 --> 00:00:38,627
+the categorical columns used to group the
+data.
+
+13
+00:00:38,627 --> 00:00:41,077
+In SAS, this is the class statement.
+
+14
+00:00:41,500 --> 00:00:42,479
+Third, measure:
+
+15
+00:00:42,479 --> 00:00:45,351
+the numeric columns you want statistics for.
+
+16
+00:00:45,351 --> 00:00:47,525
+This corresponds to var in SAS.
+
+17
+00:00:47,933 --> 00:00:49,047
+And fourth, table:
+
+18
+00:00:49,047 --> 00:00:51,522
+an expression that describes the layout.
+
+19
+00:00:51,522 --> 00:00:53,714
+This is where the flexibility is.
+
+20
+00:00:54,133 --> 00:00:57,047
+A table expression has two parts, separated
+by a comma:
+
+21
+00:00:57,047 --> 00:01:00,959
+the row expression on the left, and the
+column expression on the right.
+
+22
+00:01:01,367 --> 00:01:03,795
+Group variables like sex create the rows.
+
+23
+00:01:03,795 --> 00:01:07,914
+In the columns, a measure is crossed with
+statistics, using a star.
+
+24
+00:01:08,333 --> 00:01:12,368
+Here, sex gives the rows, and income is
+crossed with count and mean.
+
+25
+00:01:12,368 --> 00:01:16,494
+Missing values in a group variable get their
+own row, shown as nan.
+
+26
+00:01:16,900 --> 00:01:19,929
+The statistics include sum, mean, count and
+size.
+
+27
+00:01:19,929 --> 00:01:23,947
+Count only counts non-missing values, while
+size counts all rows.
+
+28
+00:01:23,947 --> 00:01:28,857
+For education three, one income is missing,
+so count is five and size is six.
+
+29
+00:01:29,267 --> 00:01:33,514
+You can give any element a column name, with
+an equals sign and a quoted label:
+
+30
+00:01:33,514 --> 00:01:36,998
+for the group variable, the measures, and
+even the statistics.
+
+31
+00:01:37,733 --> 00:01:41,348
+Add total to a row or column expression to
+get a marginal total.
+
+32
+00:01:41,348 --> 00:01:42,816
+Here we also named it All.
+
+33
+00:01:42,816 --> 00:01:45,790
+The overall mean income is four hundred and
+fifty.
+
+34
+00:01:46,533 --> 00:01:48,486
+You can cross group variables too.
+
+35
+00:01:48,486 --> 00:01:52,103
+Here, education is crossed with income and
+mean in the columns,
+
+36
+00:01:52,103 --> 00:01:55,124
+giving the mean income by education, for
+each sex.
+
+37
+00:01:55,533 --> 00:01:56,436
+There is more:
+
+38
+00:01:56,436 --> 00:02:00,112
+weights, percentages, number formats and
+export to Excel.
+
+39
+00:02:00,112 --> 00:02:05,401
+Find flextab on PyPI as ssb-flextab, and in
+Statistics Norway's GitHub repository.
+
+40
+00:02:05,401 --> 00:02:06,841
+Thanks for watching.
+

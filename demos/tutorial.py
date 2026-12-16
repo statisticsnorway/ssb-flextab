@@ -600,8 +600,8 @@ flextab(
 # There are also some styling options to add some colours to the table. These must be defined in dictionary which on ore more of these keys:
 # - **header_bg**   background colour for the column header rows
 # - **header_fg**   foreground (text) colour for column header rows
-# - **row_bg**    background colour for the row index cells
-# - **row_fg**    foreground colour for the row index cells
+# - **row_header_bg**    background colour for the row index cells
+# - **row_header_fg**    foreground colour for the row index cells
 # - **row_bg**      background colour for data cells
 # - **row_fg**      foreground colour for data cells
 # - **cell_bg**  alternating row background colours — either a single
